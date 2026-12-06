@@ -5,40 +5,30 @@ on:
     types: [published]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
+  build:
+    uses: ./.github/workflows/test.yml
+
   publish:
-    name: py${{ matrix.python-version }}-${{ matrix.platform.python-architecture }} os-${{ matrix.platform.os}}
-    runs-on: ${{ matrix.platform.os }}
-    strategy:
-      matrix:
-        python-version: [3.9]
-        platform: [
-          { os: "macOS-latest",   python-architecture: "x64"}
-        ]
-
+    needs: build
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
-
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v2 
+      - uses: actions/download-artifact@v4
         with:
-          python-version: ${{ matrix.python-version }}
-          architecture: ${{ matrix.platform.python-architecture }}
-      
-      - name: Install Cython
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install twine
-      
-      - name: Install dependencies 
-        run: python setup.py install
-
-      - name: Build .whl file
-        run: python setup.py sdist bdist_wheel
-
-      - name: Publish with twine
-        run: |
-          python -m twine upload --repository-url https://upload.pypi.org/legacy/ dist/* --username ${{secrets.PYPI_USERNAME}}  --password ${{secrets.PYPI_PASSWORD}}
-          python -m twine upload --repository-url https://test.pypi.org/legacy/ dist/* --username ${{secrets.PYPI_USERNAME}}  --password ${{secrets.PYPI_PASSWORD}}
-    
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - name: Publish release to PyPI
+        if: github.event_name == 'release'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          password: ${{ secrets.PYPI_PASSWORD }}
+      - name: Publish manual build to TestPyPI
+        if: github.event_name == 'workflow_dispatch'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          password: ${{ secrets.TEST_PYPI_PASSWORD }}

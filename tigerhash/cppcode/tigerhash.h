@@ -91,7 +91,7 @@ namespace tiger {
             const std::size_t used = total_bytes % sizeof(buffer);
             total_bytes += length;
             if (used != 0) {
-                const std::size_t take = std::min(length, sizeof(buffer) - used);
+                const std::size_t take = (std::min)(length, sizeof(buffer) - used);
                 std::memcpy(buffer + used, data, take);
                 if (used + take < sizeof(buffer)) return;
                 compress(buffer);

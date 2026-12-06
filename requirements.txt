@@ -1,2 +1,2 @@
-cython
+Cython>=3.3.2
 wheel

@@ -1,7 +1,40 @@
 [build-system]
 requires = [
-    "setuptools>=42",
-    "wheel",
-    "Cython"
+    "setuptools>=77",
+    "Cython>=3.3.2"
 ]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "tigerhash"
+version = "0.3.0"
+description = "Implementation of Tiger/192 in C++ with a Python API."
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [{name = "Alex Glushko", email = "aglushko@hse.ru"}]
+license = "Apache-2.0"
+classifiers = [
+    "Programming Language :: Cython",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+]
+
+[project.urls]
+Repository = "https://github.com/Kumokage/TigerHash"
+Issues = "https://github.com/Kumokage/TigerHash/issues"
+
+[tool.setuptools]
+packages = []
+
+[tool.cibuildwheel]
+build = "cp{39,310,311,312,313,314,315}-*"
+skip = "*-musllinux_*"
+test-requires = ["pytest"]
+test-sources = ["tests"]
+test-command = "python -m pytest -q tests"
