@@ -1,0 +1,2 @@
+include tigerhash/tigerhash.pyx
+include tigerhash/cppcode/*.h
