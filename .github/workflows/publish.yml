@@ -4,30 +4,60 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      release_run_id:
+        description: "Retry PyPI upload from a failed release run (leave blank for TestPyPI)"
+        required: false
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: ${{ !inputs.release_run_id }}
     uses: ./.github/workflows/test.yml
 
   publish:
     needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.release_run_id != '')) }}
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
     steps:
+      - name: Verify the original release build before retrying its upload
+        if: inputs.release_run_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.release_run_id }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          api="repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"
+          gh api "$api" | jq -e '
+            .path == ".github/workflows/publish.yml" and .event == "release"
+            and .status == "completed" and .conclusion == "failure"'
+          jobs=$(gh api "$api/jobs?per_page=100")
+          jq -e 'any(.jobs[]; .name == "publish" and .conclusion == "failure")' <<< "$jobs"
+          builds=$(jq '[.jobs[] | select(.name | startswith("build / "))] | length' <<< "$jobs")
+          gh api "$api/artifacts?per_page=100" | jq -e --argjson builds "$builds" '
+            [.artifacts[] | select(.name | startswith("dist-"))] |
+            length == $builds and length > 1 and all(.[]; .expired == false)'
       - uses: actions/download-artifact@v4
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.release_run_id || github.run_id }}
           pattern: dist-*
           merge-multiple: true
           path: dist
       - name: Publish release to PyPI
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || inputs.release_run_id != ''
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          password: ${{ secrets.PYPI_PASSWORD }}
+          skip-existing: ${{ inputs.release_run_id != '' }}
       - name: Publish manual build to TestPyPI
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.release_run_id == ''
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           repository-url: https://test.pypi.org/legacy/
