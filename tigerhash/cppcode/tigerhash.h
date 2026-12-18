@@ -16,6 +16,8 @@
 namespace tiger {
     using word64 = std::uint64_t;
 
+    enum class Variant : unsigned char { Tiger = 0x01, Tiger2 = 0x80 };
+
     class Context {
         word64 state[3] = {0x0123456789ABCDEF, 0xFEDCBA9876543210, 0xF096A5B4C3B2E187};
         word64 total_bytes = 0;
@@ -106,10 +108,10 @@ namespace tiger {
             std::memcpy(buffer, data, length);
         }
 
-        std::string digest() const {
+        std::string digest(Variant variant = Variant::Tiger) const {
             Context final = *this;
-            // Tiger appends 0x01, zeroes, then the original bit length in little-endian.
-            unsigned char padding[72] = {0x01};
+            // Only the first padding byte differs between Tiger and Tiger2.
+            unsigned char padding[72] = {static_cast<unsigned char>(variant)};
             const std::size_t used = total_bytes % sizeof(buffer);
             const std::size_t length_offset = (used < 56 ? 56 : 120) - used;
             store_le(padding + length_offset, total_bytes * 8);

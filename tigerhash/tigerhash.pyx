@@ -1,29 +1,45 @@
 # cython: language_level=3
-"""Tiger/192 hash with a hashlib-style interface."""
+"""Tiger and Tiger2 hashes with a hashlib-style interface."""
+
+from enum import IntEnum
 
 from cpython.buffer cimport Py_buffer, PyBUF_SIMPLE, PyObject_GetBuffer, PyBuffer_Release
 from libc.stddef cimport size_t
 from libcpp.string cimport string
 
-__all__ = ["tigerhash"]
+__all__ = ["tigerhash", "tiger2hash", "DigestLength"]
+
+
+class DigestLength(IntEnum):
+    """Supported digest lengths in bits."""
+    BITS_128 = 128
+    BITS_160 = 160
+    BITS_192 = 192
 
 
 cdef extern from "cppcode/tigerhash.h" namespace "tiger":
+    cdef enum class Variant:
+        Tiger
+        Tiger2
+
     cdef cppclass Context:
         Context()
         void update(const unsigned char* data, size_t length)
-        string digest() except +
+        string digest(Variant variant) except +
 
 
-cdef class tigerhash:
-    """Compute Tiger/192 over bytes-like data."""
-
+cdef class _TigerBase:
     cdef Context _context
+    cdef Variant _variant
+    cdef readonly object length
+    cdef readonly size_t digest_size
     block_size = 64
-    digest_size = 24
-    name = "tigerhash"
 
-    def __init__(self, data=b''):
+    def __init__(self, data=b'', *, length=DigestLength.BITS_192):
+        if not isinstance(length, int) or isinstance(length, bool):
+            raise TypeError("length must be an integer or DigestLength")
+        self.length = length if isinstance(length, DigestLength) else DigestLength(length)
+        self.digest_size = self.length.value // 8
         self._context = Context()
         self.update(data)
 
@@ -37,8 +53,9 @@ cdef class tigerhash:
             PyBuffer_Release(&view)
 
     def digest(self):
-        """Return the current digest as 24 bytes without finalizing the object."""
-        return self._context.digest()
+        """Return the requested prefix of the digest without finalizing the object."""
+        cdef bytes result = self._context.digest(self._variant)
+        return result[:self.digest_size]
 
     def hexdigest(self):
         """Return the current digest as a lowercase hexadecimal string."""
@@ -46,6 +63,24 @@ cdef class tigerhash:
 
     def copy(self):
         """Return an independent copy of the running hash."""
-        cdef tigerhash clone = tigerhash.__new__(tigerhash)
+        cdef _TigerBase clone = type(self).__new__(type(self))
         clone._context = self._context
+        clone.length = self.length
+        clone.digest_size = self.digest_size
         return clone
+
+
+cdef class tigerhash(_TigerBase):
+    """Compute Tiger over bytes-like data (default: 192 bits)."""
+    name = "tigerhash"
+
+    def __cinit__(self):
+        self._variant = Variant.Tiger
+
+
+cdef class tiger2hash(_TigerBase):
+    """Compute Tiger2 over bytes-like data (default: 192 bits)."""
+    name = "tiger2hash"
+
+    def __cinit__(self):
+        self._variant = Variant.Tiger2

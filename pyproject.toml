@@ -1,17 +1,14 @@
 [build-system]
-requires = [
-    "setuptools>=77",
-    "Cython>=3.3.2"
-]
+requires = ["setuptools>=77", "Cython>=3.3.2"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "tigerhash"
-version = "0.3.0"
-description = "Implementation of Tiger/192 in C++ with a Python API."
+version = "0.4.0"
+description = "Tiger and Tiger2 hashes with 128, 160, and 192-bit digests in C++ with a Python API."
 readme = "README.md"
 requires-python = ">=3.9"
-authors = [{name = "Alex Glushko", email = "aglushko@hse.ru"}]
+authors = [{ name = "Alex Glushko", email = "aglushko@hse.ru" }]
 license = "Apache-2.0"
 classifiers = [
     "Programming Language :: Cython",
